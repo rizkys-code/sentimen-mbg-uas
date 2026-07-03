@@ -1,0 +1,14 @@
+# Docker Compose untuk Analisis Sentimen MBG
+# Service: Streamlit App saja
+
+services:
+  streamlit:
+    build: .
+    container_name: sentimen-mbg-app
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped

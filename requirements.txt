@@ -1,0 +1,35 @@
+# Core Data Science
+pandas>=2.0.0
+numpy>=1.24.0
+
+# Machine Learning
+scikit-learn>=1.3.0
+
+# Text Processing
+nltk>=3.8.0
+
+# Web Interface
+streamlit>=1.28.0
+
+# Web Scraping
+snscrape>=0.6.0
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+lxml>=4.9.0
+
+# Utilities
+python-dotenv>=1.0.0
+tqdm>=4.66.0
+
+# Visualization
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# Untuk evaluasi
+tabulate>=0.9.0
+
+# For advanced resampling (optional, for SMOTE)
+imbalanced-learn>=0.12.0
+
+# Stemmer Bahasa Indonesia
+Sastrawi>=1.0.1
