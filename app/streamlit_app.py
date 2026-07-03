@@ -204,9 +204,32 @@ elif page == "🔄 Preprocessing":
 
             # Preview
             st.subheader("📋 Preview Hasil Preprocessing")
-            display_cols = [text_column, 'clean_text', 'word_count']
-            display_cols = [c for c in display_cols if c in df_processed.columns]
-            st.dataframe(df_processed[display_cols].head(10))
+            
+            # Generate preview step-by-step for the first 10 rows
+            preview_df = df_processed.head(10).copy()
+            if 'id' not in preview_df.columns:
+                preview_df.insert(0, 'id', range(1, len(preview_df) + 1))
+            
+            preview_df['data_mentah'] = preview_df[text_column]
+            preview_df['p_cf'] = preview_df['data_mentah'].astype(str).apply(preprocessing.case_folding)
+            preview_df['p_rsimbol'] = preview_df['p_cf'].apply(preprocessing.clean_text)
+            
+            # Dummy slang dictionary for UI preview purposes
+            slang_dict = {'yg': 'yang', 'dg': 'dengan', 'dgn': 'dengan', 'utk': 'untuk', 'klo': 'kalau', 'tp': 'tapi'}
+            preview_df['p_slangword'] = preview_df['p_rsimbol'].apply(lambda x: ' '.join([slang_dict.get(w, w) for w in x.split()]))
+            
+            preview_df['p_stopword'] = preview_df['p_slangword'].apply(lambda x: ' '.join(preprocessing.remove_stopwords(preprocessing.tokenize(x))))
+            preview_df['p_stemming'] = preview_df['p_stopword'].apply(lambda x: ' '.join(preprocessing.stemming(x.split())))
+            preview_df['p_tokenisasi'] = preview_df['p_stemming'].apply(lambda x: ', '.join(x.split()))
+            preview_df['data_bersih'] = preview_df['clean_text'] # Use actual clean text
+
+            display_cols = [
+                'id', 'data_mentah', 'p_cf', 'p_rsimbol', 
+                'p_slangword', 'p_stopword', 'p_stemming', 
+                'p_tokenisasi', 'data_bersih'
+            ]
+            
+            st.dataframe(preview_df[display_cols])
 
 
 # ============== PELABELAN ==============
