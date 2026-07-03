@@ -69,6 +69,39 @@ CUSTOM_STOPWORDS = {
 }
 STOPWORDS.update(CUSTOM_STOPWORDS)
 
+# Variabel global untuk kamus slang
+SLANG_DICT = {}
+slang_loaded = False
+import os
+
+def load_slang():
+    global SLANG_DICT, slang_loaded
+    if slang_loaded:
+        return
+    try:
+        slang_path = 'slangword.csv'
+        if os.path.exists(slang_path):
+            df_slang = pd.read_csv(slang_path)
+            for _, row in df_slang.iterrows():
+                baku = str(row['Kata Baku']).strip().lower()
+                tidak_baku = str(row['Kata Tidak Baku']).strip().lower()
+                SLANG_DICT[tidak_baku] = baku
+        slang_loaded = True
+        logger.info(f"Berhasil memuat {len(SLANG_DICT)} kata slang.")
+    except Exception as e:
+        logger.error(f"Gagal memuat kamus slang: {e}")
+
+def normalize_slang(text):
+    """
+    Normalisasi kata slang menjadi kata baku.
+    """
+    if not isinstance(text, str):
+        return ""
+    load_slang()
+    words = text.split()
+    normalized = [SLANG_DICT.get(word, word) for word in words]
+    return ' '.join(normalized)
+
 
 def clean_text(text):
     """
@@ -173,8 +206,11 @@ def preprocess_text(text):
 
     # 2. Case folding
     text = case_folding(text)
+    
+    # 3. Normalisasi Slangword
+    text = normalize_slang(text)
 
-    # 3. Tokenisasi
+    # 4. Tokenisasi
     tokens = tokenize(text)
 
     # 4. Stopword removal
