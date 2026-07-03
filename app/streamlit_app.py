@@ -229,7 +229,20 @@ elif page == "🔄 Preprocessing":
                 'p_tokenisasi', 'data_bersih'
             ]
             
-            st.dataframe(preview_df[display_cols])
+            # Rename columns for a more readable UI
+            rename_dict = {
+                'id': 'ID',
+                'data_mentah': 'Data Mentah',
+                'p_cf': 'Case Folding',
+                'p_rsimbol': 'Cleansing Symbol',
+                'p_slangword': 'Slang Normalization',
+                'p_stopword': 'Stopword Removal',
+                'p_stemming': 'Stemming',
+                'p_tokenisasi': 'Tokenisasi',
+                'data_bersih': 'Data Bersih'
+            }
+            
+            st.dataframe(preview_df[display_cols].rename(columns=rename_dict))
 
 
 # ============== PELABELAN ==============
