@@ -214,9 +214,7 @@ elif page == "🔄 Preprocessing":
             preview_df['p_cf'] = preview_df['data_mentah'].astype(str).apply(preprocessing.case_folding)
             preview_df['p_rsimbol'] = preview_df['p_cf'].apply(preprocessing.clean_text)
             
-            # Dummy slang dictionary for UI preview purposes
-            slang_dict = {'yg': 'yang', 'dg': 'dengan', 'dgn': 'dengan', 'utk': 'untuk', 'klo': 'kalau', 'tp': 'tapi'}
-            preview_df['p_slangword'] = preview_df['p_rsimbol'].apply(lambda x: ' '.join([slang_dict.get(w, w) for w in x.split()]))
+            preview_df['p_slangword'] = preview_df['p_rsimbol'].apply(preprocessing.normalize_slang)
             
             preview_df['p_stopword'] = preview_df['p_slangword'].apply(lambda x: ' '.join(preprocessing.remove_stopwords(preprocessing.tokenize(x))))
             preview_df['p_stemming'] = preview_df['p_stopword'].apply(lambda x: ' '.join(preprocessing.stemming(x.split())))
