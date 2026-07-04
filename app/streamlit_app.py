@@ -42,6 +42,7 @@ DB_CONFIG = {
 def get_db_connection():
     """Buat koneksi ke database MySQL."""
     try:
+        # pyrefly: ignore [missing-import]
         import mysql.connector
         return mysql.connector.connect(**DB_CONFIG)
     except Exception as e:
@@ -232,6 +233,7 @@ page = st.sidebar.selectbox(
         "📊 Feature Extraction",
         "🧠 Training KNN",
         "📈 Evaluasi Model",
+        "📊 Hasil Analisis",
         "🗄️ Database"
     ]
 )
@@ -643,6 +645,65 @@ elif page == "📈 Evaluasi Model":
         st.subheader("📊 Confusion Matrix")
         fig = evaluation.plot_confusion_matrix(result)
         st.pyplot(fig)
+
+
+
+# ============== HASIL ANALISIS ==============
+elif page == "📊 Hasil Analisis":
+    st.header("📊 Hasil Analisis Sentimen")
+
+    conn = get_db_connection()
+    if conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT kategori, COUNT(*) FROM sentimen GROUP BY kategori")
+        dist_data = cursor.fetchall()
+        dist = {r[0]: r[1] for r in dist_data}
+        total = sum(dist.values())
+
+        if total > 0:
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Total", total)
+            c2.metric("Positif", dist.get('positif', 0))
+            c3.metric("Negatif", dist.get('negatif', 0))
+
+            df_dist = pd.DataFrame({'Sentimen': list(dist.keys()), 'Jumlah': list(dist.values())})
+            st.bar_chart(df_dist.set_index('Sentimen'))
+
+            for s in ['positif', 'netral', 'negatif']:
+                if s in dist:
+                    pct = dist[s] / total * 100
+                    emoji = "✅" if s == "positif" else ("⚪" if s == "netral" else "❌")
+                    st.write(f"{emoji} {s.upper()}: {dist[s]} ({pct:.1f}%)")
+
+            st.divider()
+
+            for s in ['positif', 'netral', 'negatif']:
+                if s in dist:
+                    cursor.execute("SELECT p.data_bersih, s.confidence FROM sentimen s JOIN preprocessing p ON s.preprocessing_id = p.id WHERE s.kategori = %s LIMIT 3", (s,))
+                    samples = cursor.fetchall()
+                    emoji = "✅" if s == "positif" else ("⚪" if s == "netral" else "❌")
+                    with st.expander(f"{emoji} {s.upper()} ({dist[s]})"):
+                        for txt, conf in samples:
+                            st.text(f"- {str(txt)[:80]}")
+                            st.caption(f"Confidence: {conf:.2f}")
+
+            st.divider()
+            st.subheader("Kesimpulan")
+
+            pos = dist.get('positif', 0) / total * 100
+            neg = dist.get('negatif', 0) / total * 100
+
+            if pos > neg:
+                st.success(f"Sentimen Dominan: POSITIF ({pos:.1f}%)")
+                st.info("Mayoritas tweet menunjukkan dukungan publik terhadap program MBG.")
+            else:
+                st.success(f"Sentimen Dominan: NEGATIF ({neg:.1f}%)")
+                st.info("Mayoritas tweet menunjukkan kritik terhadap program MBG.")
+
+        cursor.close()
+        conn.close()
+    else:
+        st.error("Tidak dapat terhubung ke database!")
 
 
 # ============== DATABASE ==============
