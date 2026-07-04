@@ -33,3 +33,6 @@ imbalanced-learn>=0.12.0
 
 # Stemmer Bahasa Indonesia
 Sastrawi>=1.0.1
+
+# Database
+mysql-connector-python>=8.0.0
