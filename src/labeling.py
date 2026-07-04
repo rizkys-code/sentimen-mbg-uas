@@ -1,37 +1,42 @@
 """
-Modul Pelabelan Data
-Person 1: Pelabelan
+Modul Pelabelan Sentimen
 
 Mendukung:
-- Pelabelan manual
-- Pelabelan berbasis keyword (automated)
-- Pelabelan berbasis lexicon
+1. Manual Labeling
+2. Rule-Based Labeling (tanpa dictionary)
+3. Lexicon-Based Labeling (dari InSet + Custom MBG)
+
+PERHATIAN: Lexicon-based menggunakan kombinasi:
+- InSet (inset/positive.tsv & inset/negative.tsv)
+- Custom MBG keywords (MBG_POSITIVE_WORDS, MBG_NEGATIVE_WORDS)
 """
 
 import pandas as pd
 import logging
 import os
-from typing import List, Optional
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# ============================================================
+# CUSTOM MBG KEYWORDS
+# ============================================================
 
-# Lexicon untuk sentiment analysis Bahasa Indonesia - lebih spesifik untuk MBG
+# MBG-specific positive keywords dengan skor
 MBG_POSITIVE_WORDS = {
-    # Pujian untuk program MBG
     'bergizi': 3, 'sehat': 3, 'bermanfaat': 2, 'tepat sasaran': 3,
     'terobosan': 2, 'inovasi': 2, 'membantu': 2, 'dibantu': 2,
     'alhamdulillah': 2, 'syukur': 2, 'gratis': 1, 'kenyang': 2,
     'gizi': 2, 'protein': 2, 'susu': 1, 'tumbuh kembang': 3,
     'cegah stunting': 4, 'bebas stunting': 4, 'mencerdaskan': 3,
     'berkembang': 2, 'selamat': 2, 'lancar': 2, 'puas': 2, 'mantul': 2,
-    'terima kasih': 2, 'bagus': 3, 'baik': 3, 'positif': 2, 'sukses': 3, 
-    'berhasil': 3, 'mantap': 3, 'keren': 3, 'enak': 3, 'sedap': 3, 'lezat': 3, 'suka': 2, 'senang': 2
+    'terima kasih': 2, 'bagus': 3, 'baik': 3, 'positif': 2, 'sukses': 3,
+    'berhasil': 3, 'mantap': 3, 'keren': 3, 'enak': 3, 'sedap': 3,
+    'lezat': 3, 'suka': 2, 'senang': 2
 }
 
+# MBG-specific negative keywords dengan skor
 MBG_NEGATIVE_WORDS = {
-    # Kritik untuk program MBG dan korupsi
     'korupsi': -4, 'suap': -3, 'gratifikasi': -3, 'tppu': -3, 'pencucian': -3,
     'money laundering': -3, 'ott': -3, 'tangkap': -2, 'bui': -2, 'penjara': -2,
     'tersangka': -3, 'mewah': -2, 'hedon': -2, 'pamer': -2,
@@ -43,8 +48,8 @@ MBG_NEGATIVE_WORDS = {
     'buruk': -3, 'gagal': -3, 'salah': -2, 'rusak': -3, 'hancur': -3, 'jelek': -3
 }
 
+# Neutral words
 NEUTRAL_WORDS = {
-    # Kamus kata netral buatan sendiri
     'dan', 'atau', 'dengan', 'untuk', 'pada', 'di', 'ke', 'dari',
     'adalah', 'itu', 'ini', 'yang', 'oleh', 'akan', 'sudah', 'telah',
     'ada', 'juga', 'masih', 'sekarang', 'hari', 'tanggal', 'bulan', 'tahun',
@@ -54,15 +59,59 @@ NEUTRAL_WORDS = {
     'juta', 'miliar', 'triliun', 'rupiah', 'rp', 'mbg', 'bgn', 'anak', 'indonesia', 'orang', 'masyarakat'
 }
 
-# Variabel global untuk menyimpan kamus lexicon yang sudah digabungkan
+
+# ============================================================
+# RULE-BASED KEYWORDS (tanpa skor)
+# ============================================================
+
+POSITIVE_KEYWORDS = {
+    'mendukung', 'dukung', 'sukses', 'berhasil', 'berhasilkan',
+    'mantap', 'mantul', 'keren', 'bagus', 'good', 'oke', 'ok',
+    'terima kasih', 'terima', 'kasih',
+    'sehat', 'bergizi', 'gizi', 'bernutrisi', 'protein',
+    'enak', 'sedap', 'lezat',
+    'senang', 'syukur', 'bersyukur', 'alhamdulillah', 'happy',
+    'bangga', 'gembira', 'girang', 'riang',
+    'bermanfaat', 'membantu', 'bantu', 'berguna',
+    'tepat', 'sasaran', 'efektif',
+    'good', 'great', 'best', 'excellent', 'positive',
+}
+
+NEGATIVE_KEYWORDS = {
+    'basi', 'busuk', 'kotor', 'jelek', 'buruk',
+    'gagal', 'problems', 'problem', 'masalah', 'bermasalah', 'rusak', 'hancur',
+    'kecewa', 'kesal', 'marah', 'sedih', 'galau', 'kesel', 'benci',
+    'tidak', 'nggak', 'enggak', 'gak', 'ga', 'bukan', 'jangan', 'tak', 'niskala',
+    'korupsi', 'kpk', 'ott', 'suap', 'gratifikasi', 'markup', 'fiktif', 'penyuapan', 'pencucian',
+    'salah', 'keliru', 'bodoh', 'tolol', 'gila', 'parah', 'memalukan', 'malu',
+    'kacau', 'chaos', 'ribut', 'rusuh',
+}
+
+
+# ============================================================
+# LEXICON DICTIONARY
+# ============================================================
+
 lexicon_dict = {}
 lexicon_loaded = False
 
+
 def load_lexicon():
+    """
+    Load lexicon dari berbagai sumber:
+    1. InSet Positive (inset/positive.tsv)
+    2. InSet Negative (inset/negative.tsv)
+    3. MBG Custom Positive (MBG_POSITIVE_WORDS)
+    4. MBG Custom Negative (MBG_NEGATIVE_WORDS)
+    5. Neutral Words (NEUTRAL_WORDS)
+    """
     global lexicon_dict, lexicon_loaded
+
     if lexicon_loaded:
-        return
-    
+        return lexicon_dict
+
+    logger.info("📚 Loading lexicon...")
+
     # 1. Load InSet Positive
     pos_path = 'inset/positive.tsv'
     if os.path.exists(pos_path):
@@ -72,9 +121,10 @@ def load_lexicon():
                 word = str(row['word']).strip().lower()
                 weight = int(row['weight'])
                 lexicon_dict[word] = weight
+            logger.info(f"  ✅ InSet Positive: {len(df_pos)} kata")
         except Exception as e:
-            logger.error(f"Gagal memuat {pos_path}: {e}")
-            
+            logger.error(f"  ❌ Gagal memuat {pos_path}: {e}")
+
     # 2. Load InSet Negative
     neg_path = 'inset/negative.tsv'
     if os.path.exists(neg_path):
@@ -84,55 +134,62 @@ def load_lexicon():
                 word = str(row['word']).strip().lower()
                 weight = int(row['weight'])
                 lexicon_dict[word] = weight
+            logger.info(f"  ✅ InSet Negative: {len(df_neg)} kata")
         except Exception as e:
-            logger.error(f"Gagal memuat {neg_path}: {e}")
-            
-    # 3. Add Domain Specific MBG Positive (overwrite if exists)
+            logger.error(f"  ❌ Gagal memuat {neg_path}: {e}")
+
+    # 3. Add MBG Custom Positive (overwrite if exists)
     for word, weight in MBG_POSITIVE_WORDS.items():
         lexicon_dict[word] = weight
-        
-    # 4. Add Domain Specific MBG Negative (overwrite if exists)
+    logger.info(f"  ✅ MBG Positive: {len(MBG_POSITIVE_WORDS)} kata")
+
+    # 4. Add MBG Custom Negative (overwrite if exists)
     for word, weight in MBG_NEGATIVE_WORDS.items():
         lexicon_dict[word] = weight
-        
-    # 5. Add Neutral Words (Weight = 0, overwrite if exists)
+    logger.info(f"  ✅ MBG Negative: {len(MBG_NEGATIVE_WORDS)} kata")
+
+    # 5. Add Neutral Words (Weight = 0)
     for word in NEUTRAL_WORDS:
         lexicon_dict[word] = 0
-        
+    logger.info(f"  ✅ Neutral Words: {len(NEUTRAL_WORDS)} kata")
+
     lexicon_loaded = True
-    logger.info(f"Berhasil memuat lexicon dengan total {len(lexicon_dict)} kata.")
+    logger.info(f"  📊 Total lexicon: {len(lexicon_dict)} kata")
+
+    return lexicon_dict
 
 
-def get_sentiment_score(text):
+def get_sentiment_score(text: str) -> float:
     """
-    Hitung sentiment score berdasarkan InSet lexicon dan custom domain lexicon.
+    Hitung sentiment score berdasarkan lexicon.
 
     Args:
-        text: Teks yang sudah dipreprocess (lowercase, tokenized)
+        text: Teks yang sudah dipreprocess
 
     Returns:
         Skor sentimen numerik (positif > 0, netral = 0, negatif < 0)
     """
+    load_lexicon()
+
     if not isinstance(text, str):
         return 0
 
-    load_lexicon()
     text_lower = text.lower()
     score = 0
-    
-    # Pisahkan key yang memiliki spasi (phrase) dan yang tidak (word)
+
+    # Pisahkan phrase (multi-word) dan word (single-word)
     phrases = {k: v for k, v in lexicon_dict.items() if ' ' in k}
     words = {k: v for k, v in lexicon_dict.items() if ' ' not in k}
-    
-    # Cek phrasa multi-kata (n-grams) terlebih dahulu
+
+    # Cek phrases (n-grams) terlebih dahulu
     for phrase, weight in phrases.items():
         if phrase in text_lower:
             count = text_lower.count(phrase)
             score += weight * count
-            # Hapus phrasa dari teks agar kata di dalamnya tidak dihitung lagi
+            # Hapus phrase dari teks agar tidak dihitung lagi
             text_lower = text_lower.replace(phrase, '')
-            
-    # Cek kata tunggal (unigrams)
+
+    # Cek kata tunggal
     tokens = text_lower.split()
     for token in tokens:
         if token in words:
@@ -141,131 +198,211 @@ def get_sentiment_score(text):
     return score
 
 
-def label_text_lexicon(text: str) -> str:
+def lexicon_label(text: str) -> tuple:
     """
-    Labeli satu teks berdasarkan lexicon.
-
-    Args:
-        text: Teks
+    Label teks dengan lexicon-based scoring.
 
     Returns:
-        'positif', 'netral', atau 'negatif'
+        Tuple of (kategori, confidence)
     """
     score = get_sentiment_score(text)
 
     if score > 0:
-        return 'positif'
+        # Confidence berdasarkan besaran skor
+        confidence = min(abs(score) / 10, 0.99)
+        return 'positif', round(confidence, 2)
+
     elif score < 0:
-        return 'negatif'
+        confidence = min(abs(score) / 10, 0.99)
+        return 'negatif', round(confidence, 2)
+
     else:
-        return 'netral'
+        return 'netral', 0.3
+
+
+# ============================================================
+# RULE-BASED LABELING
+# ============================================================
+
+def rule_based_label(text: str) -> tuple:
+    """
+    Rule-based labeling tanpa lexicon dictionary.
+
+    Returns:
+        Tuple of (kategori, confidence)
+    """
+    if not isinstance(text, str):
+        return 'netral', 0.0
+
+    text_lower = text.lower()
+    words = set(text_lower.split())
+
+    positive_score = 0
+    negative_score = 0
+
+    # Hitung skor berdasarkan keywords
+    for word in words:
+        if word in POSITIVE_KEYWORDS:
+            positive_score += 1
+        if word in NEGATIVE_KEYWORDS:
+            negative_score += 1
+
+    # Handle NEGATION
+    negation_words = {'tidak', 'enggak', 'gak', 'ga', 'nggak', 'bukan', 'jangan', 'tak'}
+    words_list = text_lower.split()
+    for i, word in enumerate(words_list):
+        if word in negation_words and i + 1 < len(words_list):
+            next_word = words_list[i + 1]
+            if next_word in POSITIVE_KEYWORDS:
+                negative_score += 1.5
+            elif next_word in NEGATIVE_KEYWORDS:
+                positive_score += 0.5
+
+    # Handle INTENSIFIER
+    intensifier_words = {'sangat', 'banget', 'sekali', 'amat', 'terlalu'}
+    for i, word in enumerate(words_list):
+        if word in intensifier_words and i + 1 < len(words_list):
+            next_word = words_list[i + 1]
+            if next_word in POSITIVE_KEYWORDS:
+                positive_score += 0.5
+            elif next_word in NEGATIVE_KEYWORDS:
+                negative_score += 0.5
+
+    # Handle COMBINATION (korupsi + program = negatif)
+    corruption_words = {'korupsi', 'kpk', 'ott', 'suap', 'markup'}
+    program_words = {'makan', 'gratis', 'program', 'bergizi', 'mbg', 'bgn'}
+    if corruption_words & words and program_words & words:
+        negative_score += 2
+
+    # Tentukan label
+    total = positive_score + negative_score
+
+    if total == 0:
+        return 'netral', 0.3
+
+    if positive_score > negative_score:
+        confidence = positive_score / total
+        return 'positif', round(min(confidence, 0.99), 2)
+
+    elif negative_score > positive_score:
+        confidence = negative_score / total
+        return 'negatif', round(min(confidence, 0.99), 2)
+
+    else:
+        return 'netral', 0.4
+
+
+# ============================================================
+# MAIN FUNCTIONS
+# ============================================================
+
+def label_text(text: str, method='lexicon') -> str:
+    """
+    Label satu teks.
+
+    Args:
+        text: Teks
+        method: 'lexicon' atau 'rule'
+
+    Returns:
+        'positif', 'netral', atau 'negatif'
+    """
+    if method == 'rule':
+        label, _ = rule_based_label(text)
+    else:
+        label, _ = lexicon_label(text)
+    return label
 
 
 def label_dataframe(
     df: pd.DataFrame,
-    text_column: str = 'clean_text',
-    label_column: str = 'sentiment'
+    text_column: str = 'data_bersih',
+    label_column: str = 'sentiment',
+    confidence_column: str = 'confidence',
+    method: str = 'lexicon'
 ) -> pd.DataFrame:
     """
     Labeli seluruh DataFrame.
 
     Args:
-        df: DataFrame dengan teks yang sudah dipreprocess
+        df: DataFrame
         text_column: Nama kolom teks
-        label_column: Nama kolom label output
+        label_column: Nama kolom output label
+        confidence_column: Nama kolom output confidence
+        method: 'lexicon' atau 'rule'
 
     Returns:
-        DataFrame dengan kolom label baru
+        DataFrame dengan kolom label
     """
-    logger.info(f"Melabeli {len(df)} data...")
+    logger.info(f"Melabeli {len(df)} data dengan {method}-based...")
 
     df = df.copy()
-    df[label_column] = df[text_column].apply(label_text_lexicon)
 
-    # Log distribusi
+    if method == 'rule':
+        results = df[text_column].apply(rule_based_label)
+    else:
+        results = df[text_column].apply(lexicon_label)
+
+    df[label_column] = results.apply(lambda x: x[0])
+    df[confidence_column] = results.apply(lambda x: x[1])
+
     distribusi = df[label_column].value_counts()
     logger.info(f"Distribusi label:\n{distribusi}")
 
     return df
 
 
-def export_labels_for_manual_review(
+def label_dataframe_rule_based(
     df: pd.DataFrame,
-    text_column: str = 'content',
+    text_column: str = 'data_bersih',
     label_column: str = 'sentiment',
-    output_path: str = 'data/raw/labeling_review.csv',
-    sample_size: int = 50
-) -> None:
-    """
-    Export sample untuk review manual.
-
-    Args:
-        df: DataFrame
-        text_column: Nama kolom teks asli
-        label_column: Nama kolom label
-        output_path: Path file output
-        sample_size: Jumlah sample untuk direview
-    """
-    # Sample dari masing-masing label
-    samples = []
-    for label in df[label_column].unique():
-        label_data = df[df[label_column] == label].head(sample_size // 3)
-        samples.append(label_data)
-
-    df_sample = pd.concat(samples, ignore_index=True)
-    df_sample = df_sample[[text_column, label_column]]
-    df_sample['manual_label'] = ''  # Kolom kosong untuk diisi manual
-
-    df_sample.to_csv(output_path, index=False)
-    logger.info(f"Sample untuk review manual disimpan ke: {output_path}")
-
-
-def import_manual_labels(
-    df: pd.DataFrame,
-    manual_labels_path: str,
-    text_column: str = 'content'
+    confidence_column: str = 'confidence'
 ) -> pd.DataFrame:
-    """
-    Import hasil pelabelan manual.
+    """Labeli DataFrame dengan rule-based."""
+    return label_dataframe(df, text_column, label_column, confidence_column, method='rule')
 
-    Args:
-        df: DataFrame asli
-        manual_labels_path: Path file CSV dengan label manual
-        text_column: Nama kolom teks
 
-    Returns:
-        DataFrame dengan label manual
-    """
-    df_manual = pd.read_csv(manual_labels_path)
-    df_manual = df_manual.dropna(subset=['manual_label'])
+def label_dataframe_lexicon(
+    df: pd.DataFrame,
+    text_column: str = 'data_bersih',
+    label_column: str = 'sentiment',
+    confidence_column: str = 'confidence'
+) -> pd.DataFrame:
+    """Labeli DataFrame dengan lexicon-based."""
+    return label_dataframe(df, text_column, label_column, confidence_column, method='lexicon')
 
-    # Merge dengan df asli berdasarkan teks
-    df = df.merge(
-        df_manual[[text_column, 'manual_label']],
-        on=text_column,
-        how='left'
-    )
 
-    # Update label
-    df['sentiment'] = df['manual_label'].combine_first(df['sentiment'])
-
-    logger.info(f"Import {len(df_manual)} label manual")
-
-    return df
-
+# ============================================================
+# DEMO
+# ============================================================
 
 if __name__ == "__main__":
-    # Test lexicon-based labeling
+    print("=" * 70)
+    print("📝 TEST PELABELAN SENTIMEN")
+    print("=" * 70)
+
+    # Load lexicon
+    load_lexicon()
+
     test_texts = [
-        "Program MBG bagus untuk anak Indonesia",
-        "Korupsi dana BGN trillions rupiah",
-        "Hari ini makan di sekolah",
-        "Plt Kepala BGN makan steak dengan dana korupsi"
+        "makan gizi gratis bagus untuk anak indonesia",
+        "program mb g berhasil kurangi stunting",
+        "makan bergizi gratis basi dan tidak sehat",
+        "korupsi dana mb g triliunan rupiah",
+        "pemerintah bahas anggaran program mb g di dprd",
+        "tidak setuju dengan program ini",
+        "alhamdulillah anak sekolah dapat makan sehat",
     ]
 
-    print("=== Test Pelabelan Lexicon ===\n")
+    print("\n📊 LEXICON-BASED:")
     for text in test_texts:
-        label = label_text_lexicon(text)
-        print(f"Teks: {text}")
-        print(f"Label: {label}")
-        print("---")
+        label, confidence = lexicon_label(text)
+        score = get_sentiment_score(text)
+        emoji = "✅" if label == "positif" else ("❌" if label == "negatif" else "⚪")
+        print(f"  {emoji} [{label:8}] ({confidence:.2f}) score:{score:+.0f} | {text}")
+
+    print("\n📊 RULE-BASED:")
+    for text in test_texts:
+        label, confidence = rule_based_label(text)
+        emoji = "✅" if label == "positif" else ("❌" if label == "negatif" else "⚪")
+        print(f"  {emoji} [{label:8}] ({confidence:.2f}) | {text}")
