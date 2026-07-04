@@ -205,41 +205,59 @@ elif page == "🔄 Preprocessing":
             # Preview
             st.subheader("📋 Preview Hasil Preprocessing")
             
-            # Generate preview step-by-step for the first 10 rows
+            # Preview step-by-step untuk streamlit
+            def preprocess_step_by_step(text):
+                """Preview setiap step preprocessing."""
+                # Step 1: Cleansing
+                cleansing = preprocessing.cleansing(text)
+                # Step 2: Case Folding
+                case_fold = preprocessing.case_folding(cleansing)
+                # Step 3: Slangword
+                slang = preprocessing.normalize_slang(case_fold)
+                # Step 4: Punctuation
+                punct = preprocessing.remove_punctuation(slang)
+                # Step 5: Tokenization
+                tokens = preprocessing.tokenize(punct)
+                # Step 6: Stopword
+                no_stop = preprocessing.remove_stopwords(tokens)
+                # Step 7: Stemming
+                stemmed = preprocessing.stemming(no_stop)
+                return case_fold, cleansing, slang, punct, no_stop, stemmed
+
+            # Generate preview
             preview_df = df_processed.head(10).copy()
             if 'id' not in preview_df.columns:
                 preview_df.insert(0, 'id', range(1, len(preview_df) + 1))
-            
+
             preview_df['data_mentah'] = preview_df[text_column]
-            preview_df['p_cf'] = preview_df['data_mentah'].astype(str).apply(preprocessing.case_folding)
-            preview_df['p_rsimbol'] = preview_df['p_cf'].apply(preprocessing.clean_text)
-            
-            preview_df['p_slangword'] = preview_df['p_rsimbol'].apply(preprocessing.normalize_slang)
-            
-            preview_df['p_stopword'] = preview_df['p_slangword'].apply(lambda x: ' '.join(preprocessing.remove_stopwords(preprocessing.tokenize(x))))
-            preview_df['p_stemming'] = preview_df['p_stopword'].apply(lambda x: ' '.join(preprocessing.stemming(x.split())))
-            preview_df['p_tokenisasi'] = preview_df['p_stemming'].apply(lambda x: ', '.join(x.split()))
-            preview_df['data_bersih'] = preview_df['clean_text'] # Use actual clean text
+            preview_results = preview_df['data_mentah'].astype(str).apply(preprocess_step_by_step)
+            preview_df['p_cf'] = preview_results.apply(lambda x: x[0])
+            preview_df['p_cleansing'] = preview_results.apply(lambda x: x[1])
+            preview_df['p_slangword'] = preview_results.apply(lambda x: x[2])
+            preview_df['p_punct'] = preview_results.apply(lambda x: x[3])
+            preview_df['p_stopword'] = preview_results.apply(lambda x: ' '.join(x[4]))
+            preview_df['p_stemming'] = preview_results.apply(lambda x: ' '.join(x[5]))
+            preview_df['data_bersih'] = preview_df['clean_text']
 
             display_cols = [
-                'id', 'data_mentah', 'p_cf', 'p_rsimbol', 
-                'p_slangword', 'p_stopword', 'p_stemming', 
-                'p_tokenisasi', 'data_bersih'
+                'id', 'data_mentah', 'p_cf', 'p_cleansing',
+                'p_slangword', 'p_punct', 'p_stopword',
+                'p_stemming', 'data_bersih'
             ]
-            
+
             # Rename columns for a more readable UI
             rename_dict = {
                 'id': 'ID',
                 'data_mentah': 'Data Mentah',
                 'p_cf': 'Case Folding',
-                'p_rsimbol': 'Cleansing Symbol',
-                'p_slangword': 'Slang Normalization',
-                'p_stopword': 'Stopword Removal',
+                'p_cleansing': 'Cleansing',
+                'p_slangword': 'Slangword',
+                'p_punct': 'Punctuation',
+                'p_stopword': 'Stopword',
                 'p_stemming': 'Stemming',
-                'p_tokenisasi': 'Tokenisasi',
                 'data_bersih': 'Data Bersih'
             }
-            
+
             st.dataframe(preview_df[display_cols].rename(columns=rename_dict))
 
 
