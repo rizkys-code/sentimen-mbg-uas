@@ -45,20 +45,23 @@ def show():
 
             c1, c2, c3 = st.columns(3)
             if c1.button("Positif", use_container_width=True):
-                df.at[df.index[idx], 'sentiment'] = 'positif'
-                st.session_state['data_labeled'] = df
+                row_id = int(df.iloc[idx]['id'])  # Ambil ID langsung dari row
+                repo_prep.update_sentiment(row_id, 'positif')
+                st.session_state['data_labeled'] = repo_prep.get_all()
                 st.session_state['last_method'] = 'manual'
                 st.session_state['manual_idx'] += 1
                 st.rerun()
             if c2.button("Netral", use_container_width=True):
-                df.at[df.index[idx], 'sentiment'] = 'netral'
-                st.session_state['data_labeled'] = df
+                row_id = int(df.iloc[idx]['id'])  # Ambil ID langsung dari row
+                repo_prep.update_sentiment(row_id, 'netral')
+                st.session_state['data_labeled'] = repo_prep.get_all()
                 st.session_state['last_method'] = 'manual'
                 st.session_state['manual_idx'] += 1
                 st.rerun()
             if c3.button("Negatif", use_container_width=True):
-                df.at[df.index[idx], 'sentiment'] = 'negatif'
-                st.session_state['data_labeled'] = df
+                row_id = int(df.iloc[idx]['id'])  # Ambil ID langsung dari row
+                repo_prep.update_sentiment(row_id, 'negatif')
+                st.session_state['data_labeled'] = repo_prep.get_all()
                 st.session_state['last_method'] = 'manual'
                 st.session_state['manual_idx'] += 1
                 st.rerun()
@@ -74,13 +77,21 @@ def show():
                 st.session_state['manual_idx'] += 1
                 st.rerun()
         else:
-            st.success("Semua sudah dilabeli!")
-            if st.button("Simpan ke DB"):
+            # Cek apakah ada data yang sudah dilabeli
+            labeled_count = df['kategori'].notna().sum()
+            total_count = len(df)
+
+            st.success(f"Semua sudah dilabeli! ({labeled_count}/{total_count})")
+
+            if labeled_count == 0:
+                st.warning("Belum ada data yang dilabeli!")
+            elif st.button("Simpan ke DB", type="primary"):
                 repo_sent = SentimentRepository()
-                if repo_sent.insert_batch(st.session_state['data_labeled'], 'manual'):
-                    st.success("Berhasil disimpan ke database!")
-                else:
-                    st.error("Gagal menyimpan ke database!")
+                with st.spinner("Menyimpan..."):
+                    if repo_sent.insert_batch(df, 'manual'):
+                        st.success("Berhasil disimpan ke database!")
+                    else:
+                        st.error("Gagal menyimpan ke database!")
 
     # RULE-BASED
     with tab2:
@@ -93,7 +104,7 @@ def show():
 
         if st.session_state.get('data_labeled') is not None and st.session_state.get('last_method') == 'rule':
             df_labeled = st.session_state['data_labeled']
-            dist = df_labeled['sentiment'].value_counts()
+            dist = df_labeled['kategori'].value_counts()
             st.bar_chart(dist)
 
             if st.button("Simpan Rule-Based ke DB"):
@@ -114,7 +125,7 @@ def show():
 
         if st.session_state.get('data_labeled') is not None and st.session_state.get('last_method') == 'lexicon':
             df_labeled = st.session_state['data_labeled']
-            dist = df_labeled['sentiment'].value_counts()
+            dist = df_labeled['kategori'].value_counts()
             st.bar_chart(dist)
             for s in ['positif', 'netral', 'negatif']:
                 if s in dist:

@@ -31,16 +31,24 @@ def show():
             st.session_state['model'] = knn
 
             if tune_k:
+                # Hitung CV folds berdasarkan jumlah minimum per kelas
+                from sklearn.model_selection import StratifiedKFold
+                import numpy as np
+                y_train = feat['y_train']
+                min_class_size = min(np.bincount(y_train))
+                cv_folds = max(2, min(min_class_size, 5))  # 2-5 folds
+
                 best_score = 0
                 best_k = k
                 for kk in range(3, 21, 2):
                     m = KNeighborsClassifier(n_neighbors=kk, weights='distance', metric='cosine')
-                    scores = cross_val_score(m, feat['X_train'], feat['y_train'], cv=5)
+                    scores = cross_val_score(m, feat['X_train'], feat['y_train'], cv=cv_folds)
                     if scores.mean() > best_score:
                         best_score = scores.mean()
                         best_k = kk
                 st.session_state['best_k'] = best_k
                 st.metric("Best K", best_k)
+                st.metric("CV Folds", cv_folds)
                 st.metric("CV Accuracy", f"{best_score:.4f}")
             else:
                 st.metric("K", k)

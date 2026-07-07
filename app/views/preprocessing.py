@@ -19,6 +19,9 @@ def show():
 
     text_col = st.selectbox("Kolom teks:", st.session_state['data_raw'].columns.tolist())
 
+    # Warning sebelum proses
+    st.warning("⚠️ **Peringatan:** Proses preprocessing akan **menghapus semua data lama** di database!")
+
     if st.button("Preprocess & Simpan ke DB", type="primary"):
         with st.spinner("Memproses..."):
             df = st.session_state['data_raw']
@@ -35,8 +38,10 @@ def show():
                 ))
                 progress.progress((idx + 1) / len(df))
             if repo.insert_batch(data):
-                st.success(f"Selesai! {len(df)} data")
+                st.success(f"Selesai! {len(df)} data berhasil diproses")
                 st.session_state['data_processed'] = repo.get_all()
+            else:
+                st.error("Gagal menyimpan data ke database!")
 
     if st.session_state.get('data_processed') is not None:
         st.dataframe(st.session_state['data_processed'][['id', 'data_mentah', 'data_bersih']].head(10))

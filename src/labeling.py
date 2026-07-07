@@ -208,16 +208,20 @@ def lexicon_label(text: str) -> tuple:
     score = get_sentiment_score(text)
 
     if score > 0:
-        # Confidence berdasarkan besaran skor
-        confidence = min(abs(score) / 10, 0.99)
-        return 'positif', round(confidence, 2)
+        # Confidence: sigmoid-like scaling untuk hasil yang lebih intuitive
+        # confidence = 0.5 + (score / (score + threshold)) * 0.5
+        # threshold = 5 means score 5 -> 75% confidence, score 10 -> 83%, score 20 -> 90%
+        threshold = 5
+        confidence = 0.5 + (score / (score + threshold)) * 0.5
+        return 'positif', round(min(confidence, 0.99), 2)
 
     elif score < 0:
-        confidence = min(abs(score) / 10, 0.99)
-        return 'negatif', round(confidence, 2)
+        threshold = 5
+        confidence = 0.5 + (abs(score) / (abs(score) + threshold)) * 0.5
+        return 'negatif', round(min(confidence, 0.99), 2)
 
     else:
-        return 'netral', 0.3
+        return 'netral', 0.30
 
 
 # ============================================================
@@ -317,7 +321,7 @@ def label_text(text: str, method='lexicon') -> str:
 def label_dataframe(
     df: pd.DataFrame,
     text_column: str = 'data_bersih',
-    label_column: str = 'sentiment',
+    label_column: str = 'kategori',
     confidence_column: str = 'confidence',
     method: str = 'lexicon'
 ) -> pd.DataFrame:
@@ -355,7 +359,7 @@ def label_dataframe(
 def label_dataframe_rule_based(
     df: pd.DataFrame,
     text_column: str = 'data_bersih',
-    label_column: str = 'sentiment',
+    label_column: str = 'kategori',
     confidence_column: str = 'confidence'
 ) -> pd.DataFrame:
     """Labeli DataFrame dengan rule-based."""
@@ -365,7 +369,7 @@ def label_dataframe_rule_based(
 def label_dataframe_lexicon(
     df: pd.DataFrame,
     text_column: str = 'data_bersih',
-    label_column: str = 'sentiment',
+    label_column: str = 'kategori',
     confidence_column: str = 'confidence'
 ) -> pd.DataFrame:
     """Labeli DataFrame dengan lexicon-based."""

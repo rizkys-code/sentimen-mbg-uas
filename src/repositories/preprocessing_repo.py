@@ -73,6 +73,48 @@ class PreprocessingRepository:
         results = db.execute("SELECT COUNT(*) FROM preprocessing")
         return results[0][0] if results else 0
 
+    def update_sentiment(self, row_id: int, sentiment: str) -> bool:
+        """Update sentiment/kategori untuk satu baris berdasarkan ID.
+
+        Args:
+            row_id: ID baris di database
+            sentiment: Nilai sentiment ('positif', 'netral', 'negatif')
+
+        Returns:
+            True jika berhasil, False jika gagal
+        """
+        import logging
+        logger = logging.getLogger(__name__)
+
+        conn = get_connection()
+        if conn is None:
+            logger.error("Gagal koneksi ke database")
+            return False
+
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE preprocessing SET kategori = %s WHERE id = %s",
+                (sentiment, row_id)
+            )
+            conn.commit()
+            affected = cursor.rowcount
+            cursor.close()
+            conn.close()
+
+            if affected > 0:
+                logger.info(f"Updated id={row_id} to '{sentiment}'")
+                return True
+            else:
+                logger.warning(f"Tidak ada baris dengan id={row_id}")
+                return False
+
+        except Exception as e:
+            logger.error(f"Error update_sentiment: {e}")
+            if conn:
+                conn.close()
+            return False
+
     def truncate(self) -> bool:
         """Hapus semua data."""
         db = DatabaseRepository()

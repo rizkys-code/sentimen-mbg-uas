@@ -30,7 +30,7 @@ def show():
         return
 
     df = st.session_state['data_labeled']
-    st.bar_chart(df['sentiment'].value_counts())
+    st.bar_chart(df['kategori'].value_counts())
 
     method = st.selectbox("Metode:", ["Tidak", "Oversampling", "Undersampling"])
 
@@ -42,4 +42,4 @@ def show():
                 df_resampled = random_undersample(df)
             st.session_state['data_labeled'] = df_resampled
         st.success("Selesai!")
-        st.bar_chart(df_resampled['sentiment'].value_counts())
+        st.bar_chart(df_resampled['kategori'].value_counts())

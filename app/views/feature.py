@@ -29,7 +29,7 @@ def show():
     if st.button("Ekstrak Fitur", type="primary"):
         with st.spinner("Memproses..."):
             le = LabelEncoder()
-            y = le.fit_transform(df['sentiment'])
+            y = le.fit_transform(df['kategori'])
 
             if "TF-IDF" in method:
                 vec = TfidfVectorizer(max_features=max_features, ngram_range=(1, 2))

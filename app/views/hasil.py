@@ -18,10 +18,16 @@ def show():
 
     repo = SentimentRepository()
     dist = repo.get_distribution()
+
+    # Handle jika dict kosong
+    if not dist:
+        st.warning("Belum ada data sentimen. Jalankan labeling dulu!")
+        return
+
     total = sum(dist.values())
 
     if total == 0:
-        st.warning("Jalankan labeling dulu!")
+        st.warning("Data sentimen kosong. Jalankan labeling dulu!")
         return
 
     c1, c2, c3 = st.columns(3)
@@ -46,12 +52,23 @@ def show():
     st.divider()
     st.subheader("Kesimpulan")
 
-    pos = dist.get('positif', 0) / total * 100
-    neg = dist.get('negatif', 0) / total * 100
+    # Urutkan distribusi dari terbesar ke terkecil
+    sorted_dist = dict(sorted(dist.items(), key=lambda x: x[1], reverse=True))
+    dominant = list(sorted_dist.keys())[0]  # Kategori dominan
+    dominant_pct = sorted_dist[dominant] / total * 100
 
-    if pos > neg:
-        st.success(f"Domina: POSITIF ({pos:.1f}%)")
+    if dominant == 'positif':
+        st.success(f"Domina: POSITIF ({dominant_pct:.1f}%)")
         st.info("Mayoritas tweet mendukung program MBG")
-    else:
-        st.success(f"Domina: NEGATIF ({neg:.1f}%)")
+    elif dominant == 'negatif':
+        st.success(f"Domina: NEGATIF ({dominant_pct:.1f}%)")
         st.info("Mayoritas tweet mengritik program MBG")
+    else:  # netral
+        st.warning(f"Domina: NETRAL ({dominant_pct:.1f}%)")
+        st.info("Mayoritas tweet bersifat netral/tidak Opinionated")
+
+    # Tampilkan ranking
+    st.markdown("**Ranking Kategori:**")
+    for i, (kat, count) in enumerate(sorted_dist.items(), 1):
+        pct = count / total * 100
+        st.write(f"{i}. {kat.upper()}: {count} ({pct:.1f}%)")

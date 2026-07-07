@@ -95,10 +95,29 @@ load_from_database()
 # ============================================================
 # NLTK DOWNLOAD
 # ============================================================
-try:
-    nltk.data.find('tokenizers/punkt_tab')
-except LookupError:
-    nltk.download('punkt_tab', quiet=True)
+def ensure_nltk_resources():
+    """Download NLTK resources dengan fallback."""
+    import nltk
+    resources = [
+        ('tokenizers/punkt_tab', 'punkt_tab'),
+        ('tokenizers/punkt', 'punkt'),
+        ('tokenizers/punkt/stopwords', 'stopwords'),
+    ]
+
+    for path, name in resources:
+        try:
+            nltk.data.find(path)
+        except LookupError:
+            try:
+                # Coba download
+                nltk.download(name.split('/')[-1], quiet=True)
+                logger.info(f"✅ NLTK '{name}' downloaded")
+            except Exception as e:
+                # Fallback: gunakan simple split jika tokenize gagal
+                logger.warning(f"⚠️ NLTK '{name}' not available, using fallback")
+                pass
+
+ensure_nltk_resources()
 
 # ============================================================
 # PREPROCESSING FUNCTIONS
@@ -190,10 +209,14 @@ def remove_punctuation(text):
 
 
 def tokenize(text):
-    """Step 5: Tokenization."""
+    """Step 5: Tokenization dengan fallback."""
     if not isinstance(text, str):
         return []
-    return word_tokenize(text)
+    try:
+        return word_tokenize(text)
+    except Exception:
+        # Fallback: split berdasarkan whitespace dan hapus kosong
+        return [t for t in text.split() if t.strip()]
 
 
 def remove_stopwords(tokens):

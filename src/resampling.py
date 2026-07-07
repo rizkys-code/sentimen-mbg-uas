@@ -31,7 +31,7 @@ def check_class_distribution(y):
     return dist
 
 
-def random_oversample(df, label_col='sentiment', random_state=42):
+def random_oversample(df, label_col='kategori', random_state=42):
     """
     Random Oversampling: duplicate samples from minority classes to match majority class size.
 
@@ -61,7 +61,7 @@ def random_oversample(df, label_col='sentiment', random_state=42):
     return df_oversampled
 
 
-def random_undersample(df, label_col='sentiment', random_state=42):
+def random_undersample(df, label_col='kategori', random_state=42):
     """
     Random Undersampling: remove samples from majority classes to match minority class size.
 
