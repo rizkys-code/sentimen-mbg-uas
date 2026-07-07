@@ -9,6 +9,7 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 import streamlit as st
+import pandas as pd
 from sklearn.preprocessing import LabelEncoder
 from sklearn.model_selection import train_test_split
 from sklearn.feature_extraction.text import TfidfVectorizer, CountVectorizer
@@ -44,10 +45,34 @@ def show():
             st.session_state['features'] = {
                 'X_train': X_train, 'X_test': X_test,
                 'y_train': y_train, 'y_test': y_test,
-                'label_encoder': le, 'vectorizer': vec
+                'label_encoder': le, 'vectorizer': vec,
+                'X': X,
+                'method': method
             }
 
         st.success("Selesai!")
-        st.metric("Features", X.shape[1])
-        st.metric("Train", X_train.shape[0])
-        st.metric("Test", X_test.shape[0])
+        
+    if st.session_state.get('features') is not None:
+        features = st.session_state['features']
+        X = features['X']
+        X_train = features['X_train']
+        X_test = features['X_test']
+        vec = features['vectorizer']
+        
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Features", X.shape[1])
+        col2.metric("Train", X_train.shape[0])
+        col3.metric("Test", X_test.shape[0])
+        
+        st.subheader(f"Sampel Matriks {features['method']}")
+        st.caption("Menampilkan 10 data pertama dari matriks hasil ekstraksi fitur.")
+        
+        feature_names = vec.get_feature_names_out()
+        sample_X = X[:10].toarray()
+        
+        df_features = pd.DataFrame(sample_X, columns=feature_names)
+        st.dataframe(df_features, use_container_width=True)
+        
+        st.subheader("Daftar Fitur (Vocabulary)")
+        st.caption(f"Menampilkan 100 fitur pertama dari total {len(feature_names)} fitur.")
+        st.write(feature_names[:100])
